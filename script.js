@@ -1,294 +1,382 @@
-// Dizionario delle traduzioni (Italiano / Inglese)
-const translations = {
-    it: {
-        proTag: "PRO",
-        coffeeBtn: "☕ Caffè",
-        btnGps: "🛰️ Rileva Posizione e Meteo Reale",
-        pvSimTitle: "⚡ Produzione PV & Monitoraggio Live",
-        panelsLabel: "Pannelli (kW)",
-        tariffLabel: "Tariffa (€/kWh)",
-        prodTitle: "Produzione PV Attuale",
-        savingsTitle: "Risparmio Stimato Oggi",
-        manageTitle: "⚙️ Gestione Intelligente Carichi",
-        manageDesc: "Verifica in tempo reale se puoi avviare gli elettrodomestici a costo zero.",
-        selectAppliance: "Seleziona Elettrodomestico:",
-        verifyBtn: "Verifica Disponibilità per Avvio Immediato",
-        monthlySavingsTitle: "Risparmio Stimato (Mese)",
-        chartTitle: "📈 Previsione Rendimento PV Orario (Oggi)",
-        visitsText: "Visite totali:",
-        nightText: "🌙 Notte / Sereno",
-        sunnyText: "☀️ Sereno / Soleggiato",
-        partCloudyText: "⛅ Parz. Nuvoloso",
-        rainText: "🌧️ Pioggia",
-        snowText: "🌨️ Neve",
-        stormText: "⛈️ Temporale",
-        cloudyText: "☁️ Nuvoloso / Coperto",
-        gpsNotSupported: "❌ GPS non supportato dal browser",
-        gpsLocating: "🛰️ Rilevamento coordinate GPS...",
-        gpsConnecting: "🌐 Scaricamento dati solari...",
-        gpsError: "⚠️ Meteo offline (uso stima standard)",
-        gpsDenied: "⚠️ Permesso GPS negato (uso stima standard)"
-    },
-    en: {
-        proTag: "PRO",
-        coffeeBtn: "☕ Coffee",
-        btnGps: "🛰️ Detect GPS & Real Weather",
-        pvSimTitle: "⚡ PV Production & Live Monitoring",
-        panelsLabel: "Panels (kW)",
-        tariffLabel: "Tariff (€/kWh)",
-        prodTitle: "Current PV Production",
-        savingsTitle: "Estimated Savings Today",
-        manageTitle: "⚙️ Smart Load Management",
-        manageDesc: "Check in real-time if you can run appliances at zero cost.",
-        selectAppliance: "Select Appliance:",
-        verifyBtn: "Check Availability for Immediate Start",
-        monthlySavingsTitle: "Estimated Savings (Month)",
-        chartTitle: "📈 Hourly PV Yield Forecast (Today)",
-        visitsText: "Total visits:",
-        nightText: "🌙 Night / Clear",
-        sunnyText: "☀️ Sunny / Clear",
-        partCloudyText: "⛅ Part. Cloudy",
-        rainText: "🌧️ Rain",
-        snowText: "🌨️ Snow",
-        stormText: "⛈️ Thunderstorm",
-        cloudyText: "☁️ Cloudy / Overcast",
-        gpsNotSupported: "❌ GPS not supported by browser",
-        gpsLocating: "🛰️ Detecting GPS coordinates...",
-        gpsConnecting: "🌐 Downloading solar data...",
-        gpsError: "⚠️ Weather offline (using standard estimate)",
-        gpsDenied: "⚠️ GPS denied (using standard estimate)"
-    }
+import english from './lang/en.js';
+
+const localeNames = {
+    "en": "English",
+    "ar": "العربية",
+    "bg": "Български",
+    "bn": "বাংলা",
+    "cs": "Čeština",
+    "da": "Dansk",
+    "de": "Deutsch",
+    "el": "Ελληνικά",
+    "es": "Español",
+    "fa": "فارسی",
+    "fil": "Filipino",
+    "fr": "Français",
+    "hi": "हिन्दी",
+    "hu": "Magyar",
+    "id": "Bahasa Indonesia",
+    "it": "Italiano",
+    "ja": "日本語",
+    "ko": "한국어",
+    "ms": "Bahasa Melayu",
+    "nl": "Nederlands",
+    "pl": "Polski",
+    "pt": "Português",
+    "pt-BR": "Português (Brasil)",
+    "ro": "Română",
+    "ru": "Русский",
+    "sk": "Slovenčina",
+    "sr": "Српски",
+    "sv": "Svenska",
+    "th": "ไทย",
+    "tr": "Türkçe",
+    "uk": "Українська",
+    "ur": "اردو",
+    "vi": "Tiếng Việt",
+    "zh-Hans": "简体中文",
+    "zh-Hant": "繁體中文"
 };
 
-let currentLang = 'it';
-let currentIrradiancePercent = 65; // Stima iniziale diurna
-// Profilo orario base (08:00, 10:00, 12:00, 14:00, 16:00, 18:00) in % rispetto alla potenza impianto
-let hourlyFactors = [0.18, 0.52, 0.78, 0.72, 0.38, 0.10];
+const defaultLocale = 'en';
+const languageStorageKey = 'solarpulse_language';
+const rtlLocales = new Set(['ar', 'fa', 'ur']);
+const forecastHours = [8, 10, 12, 14, 16, 18];
+const icons = {
+    coffee: '☕', gpsButton: '🛰️', pvTitle: '⚡', loadTitle: '⚙️', chartTitle: '📈',
+    gpsIdle: '📍', gpsLocating: '🛰️', gpsLoading: '🌐', gpsUnavailable: '❌',
+    gpsError: '⚠️', gpsDenied: '⚠️', weatherNight: '🌙', weatherSunny: '☀️',
+    weatherPartlyCloudy: '⛅', weatherRain: '🌧️', weatherSnow: '🌨️',
+    weatherStorm: '⛈️', weatherCloudy: '☁️', loadEnough: '✅',
+    loadPartial: '⚠️', loadNone: '❌'
+};
 
-function setLanguage(lang) {
-    currentLang = lang;
-    const t = translations[lang];
-
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-        const key = el.getAttribute('data-i18n');
-        if (t[key]) el.innerText = t[key];
-    });
-
-    updateSimulation();
-}
-
-// Contatore visite locale
-try {
-    let visits = localStorage.getItem('solarpulse_visits');
-    visits = visits ? parseInt(visits) + 1 : 1420;
-    localStorage.setItem('solarpulse_visits', visits);
-    document.getElementById('visitCount').innerText = visits.toLocaleString();
-} catch (e) {
-    document.getElementById('visitCount').innerText = "Online";
-}
-
-// Riferimenti UI
+const languageSelect = document.getElementById('languageSelect');
 const valProduction = document.getElementById('valProduction');
 const valSavings = document.getElementById('valSavings');
 const descWeather = document.getElementById('descWeather');
 const descKwhToday = document.getElementById('descKwhToday');
 const inputPower = document.getElementById('inputPower');
 const inputTariff = document.getElementById('inputTariff');
-const btnGps = document.getElementById('btnGps');
 const weatherCondition = document.getElementById('weatherCondition');
 const weatherTemp = document.getElementById('weatherTemp');
 const applianceSelect = document.getElementById('applianceSelect');
-const btnOptimize = document.getElementById('btnOptimize');
 const optimizeResult = document.getElementById('optimizeResult');
 const optimizeText = document.getElementById('optimizeText');
 const valMonthlySavings = document.getElementById('valMonthlySavings');
+const visitCount = document.getElementById('visitCount');
 
-// Grafico Chart.js Orario
-const ctx = document.getElementById('hourlyChart').getContext('2d');
-const hourlyChart = new Chart(ctx, {
-    type: 'line',
-    data: {
-        labels: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00'],
-        datasets: [{
-            label: 'Produzione (kW)',
-            data: [0.7, 2.1, 3.2, 2.9, 1.5, 0.4],
-            borderColor: '#f59e0b',
-            backgroundColor: 'rgba(245, 158, 11, 0.15)',
-            fill: true,
-            tension: 0.4,
-            borderWidth: 2,
-            pointRadius: 3
-        }]
-    },
-    options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-            y: { 
-                beginAtZero: true,
-                grid: { color: '#1e293b' },
-                ticks: { color: '#94a3b8', font: { size: 10 } }
-            },
-            x: { 
-                grid: { display: false },
-                ticks: { color: '#94a3b8', font: { size: 10 } }
-            }
+let currentLang = defaultLocale;
+let messages = english;
+let languageRequest = 0;
+let currentIrradiancePercent = 65;
+let hourlyFactors = [0.18, 0.52, 0.78, 0.72, 0.38, 0.10];
+let currentProductionKw = 0;
+let weather = { key: 'gpsIdle' };
+let applianceResult = null;
+
+function matchLocale(tag) {
+    try {
+        const locale = new Intl.Locale(tag);
+        if (locale.language === 'zh') {
+            return locale.maximize().script === 'Hant' ? 'zh-Hant' : 'zh-Hans';
         }
+        if (locale.language === 'pt' && locale.region === 'BR') return 'pt-BR';
+        if (locale.language === 'tl') return 'fil';
+        if (Object.hasOwn(localeNames, locale.language)) return locale.language;
+    } catch {
+        // Ignore invalid locale identifiers.
     }
-});
-
-// Descrizione meteo testuale
-function getWeatherLabel(code, isDay) {
-    const oraLocale = new Date().getHours();
-    const t = translations[currentLang];
-    if (oraLocale < 6 || oraLocale >= 20 || isDay === 0) return t.nightText;
-    if (code === 0) return t.sunnyText;
-    if (code >= 1 && code <= 3) return t.partCloudyText;
-    if (code >= 51 && code <= 67) return t.rainText;
-    if (code >= 71 && code <= 77) return t.snowText;
-    if (code >= 95) return t.stormText;
-    return t.cloudyText;
+    return null;
 }
 
-// Integrazione GPS + Dati Solari Reali Orari da Open-Meteo
-btnGps.addEventListener('click', function() {
-    const t = translations[currentLang];
+function readInitialLanguage() {
+    try {
+        const saved = localStorage.getItem(languageStorageKey);
+        if (Object.hasOwn(localeNames, saved)) return saved;
+    } catch {
+        // Browser preferences still work when storage is disabled.
+    }
+    const preferences = [...(navigator.languages || []), navigator.language].filter(Boolean);
+    return preferences.map(matchLocale).find(Boolean) || defaultLocale;
+}
+
+function text(key, values = {}) {
+    const message = messages[key] ?? english[key];
+    return message.replace(/\{(\w+)\}/g, (_, name) => '\u2068' + values[name] + '\u2069');
+}
+
+function label(key, values) {
+    const message = text(key, values);
+    return icons[key] ? icons[key] + ' ' + message : message;
+}
+
+function formatNumber(number, digits) {
+    return new Intl.NumberFormat(currentLang, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+    }).format(number);
+}
+
+function formatUnit(number, digits, unit) {
+    return formatNumber(number, digits) + '\u00a0' + unit;
+}
+
+function formatMoney(number) {
+    return new Intl.NumberFormat(currentLang, { style: 'currency', currency: 'EUR' }).format(number);
+}
+
+function formatPercent(number) {
+    return new Intl.NumberFormat(currentLang, { style: 'percent' }).format(number / 100);
+}
+
+function incrementVisits() {
+    try {
+        const stored = Number.parseInt(localStorage.getItem('solarpulse_visits'), 10);
+        const count = Number.isFinite(stored) ? stored + 1 : 1420;
+        localStorage.setItem('solarpulse_visits', count);
+        return count;
+    } catch {
+        return null;
+    }
+}
+
+const visits = incrementVisits();
+
+const hourlyChart = typeof Chart === 'function'
+    ? new Chart(document.getElementById('hourlyChart').getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: '',
+                data: [],
+                borderColor: '#f59e0b',
+                backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                fill: true,
+                tension: 0.4,
+                borderWidth: 2,
+                pointRadius: 3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { color: '#1e293b' },
+                    ticks: { color: '#94a3b8', font: { size: 10 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { color: '#94a3b8', font: { size: 10 } }
+                }
+            }
+        }
+    })
+    : null;
+
+function renderLanguage() {
+    const direction = rtlLocales.has(currentLang) ? 'rtl' : 'ltr';
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = direction;
+    languageSelect.value = currentLang;
+    languageSelect.setAttribute('aria-label', text('language'));
+    document.querySelectorAll('[data-i18n]').forEach(element => {
+        element.textContent = label(element.dataset.i18n);
+    });
+    for (const option of applianceSelect.options) {
+        const power = formatUnit(Number(option.value), 1, 'kW');
+        option.textContent = text(option.dataset.appliance) + ' (\u2068' + power + '\u2069)';
+    }
+    visitCount.textContent = visits === null ? text('online') : formatNumber(visits, 0);
+
+    if (hourlyChart) {
+        const time = new Intl.DateTimeFormat(currentLang, {
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+            timeZone: 'UTC'
+        });
+        hourlyChart.data.labels = forecastHours.map(hour => time.format(Date.UTC(2025, 0, 1, hour)));
+        hourlyChart.data.datasets[0].label = text('chartSeries');
+        hourlyChart.options.locale = currentLang;
+        hourlyChart.options.plugins.tooltip = { rtl: direction === 'rtl', textDirection: direction };
+    }
+    updateSimulation();
+    const tooltip = hourlyChart?.tooltip;
+    const active = tooltip?.getActiveElements();
+    if (active?.length) {
+        // Chart.js caches the text while the same point stays active.
+        const position = { x: tooltip.caretX, y: tooltip.caretY };
+        tooltip.setActiveElements([], position);
+        tooltip.setActiveElements(active, position);
+        hourlyChart.render();
+    }
+    renderWeather();
+    renderApplianceResult();
+}
+
+async function setLanguage(locale, remember = false) {
+    const request = ++languageRequest;
+    let nextLocale = locale;
+    let nextMessages = english;
+    languageSelect.value = locale;
+    if (nextLocale !== defaultLocale) {
+        try {
+            nextMessages = (await import('./lang/' + nextLocale + '.js')).default;
+        } catch {
+            nextLocale = defaultLocale;
+        }
+    }
+    if (request !== languageRequest) return;
+
+    currentLang = nextLocale;
+    messages = nextMessages;
+    renderLanguage();
+    if (remember && nextLocale === locale) {
+        try {
+            localStorage.setItem(languageStorageKey, locale);
+        } catch {
+            // The chosen language still applies for this page.
+        }
+    }
+}
+
+function weatherKey(code, isDay) {
+    const hour = new Date().getHours();
+    if (hour < 6 || hour >= 20 || isDay === 0) return 'weatherNight';
+    if (code === 0) return 'weatherSunny';
+    if (code >= 1 && code <= 3) return 'weatherPartlyCloudy';
+    if (code >= 51 && code <= 67) return 'weatherRain';
+    if (code >= 71 && code <= 77) return 'weatherSnow';
+    if (code >= 95) return 'weatherStorm';
+    return 'weatherCloudy';
+}
+
+function renderWeather() {
+    weatherCondition.textContent = weather.key
+        ? label(weather.key)
+        : '📍 ' + label(weatherKey(weather.code, weather.isDay));
+    weatherTemp.textContent = weather.key ? '--°C' : formatUnit(weather.temperature, 1, '°C');
+}
+
+function setWeather(nextWeather) {
+    weather = nextWeather;
+    renderWeather();
+}
+
+document.getElementById('btnGps').addEventListener('click', () => {
     if (!navigator.geolocation) {
-        weatherCondition.innerText = t.gpsNotSupported;
+        setWeather({ key: 'gpsUnavailable' });
         return;
     }
-
-    weatherCondition.innerText = t.gpsLocating;
-    weatherTemp.innerText = "--°C";
-
+    setWeather({ key: 'gpsLocating' });
     navigator.geolocation.getCurrentPosition(
-        async (position) => {
-            const lat = position.coords.latitude;
-            const lon = position.coords.longitude;
-
-            weatherCondition.innerText = t.gpsConnecting;
-
+        async ({ coords }) => {
+            setWeather({ key: 'gpsLoading' });
             try {
-                // Scarica meteo attuale + radiazione solare oraria reale (shortwave_radiation in W/m²)
-                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&hourly=shortwave_radiation&timezone=auto&forecast_days=1`;
-                const response = await fetch(url);
-                if (!response.ok) throw new Error("API error");
-                const data = await response.json();
-
-                const temp = data.current.temperature_2m;
-                const weatherCode = data.current.weather_code;
-                const isDay = data.current.is_day;
-
-                weatherCondition.innerText = `📍 ${getWeatherLabel(weatherCode, isDay)}`;
-                weatherTemp.innerText = `${temp}°C`;
-
-                // Estrae la radiazione solare reale alle ore 08, 10, 12, 14, 16, 18 (1000 W/m² = 100% resa)
-                const rad = data.hourly.shortwave_radiation;
-                const targetHours = [8, 10, 12, 14, 16, 18];
-                hourlyFactors = targetHours.map(h => {
-                    const wm2 = rad[h] || 0;
-                    // Efficienza reale impianto (~85% rispetto a STC 1000 W/m²)
-                    return Math.min(1.0, (wm2 / 1000) * 0.85);
+                const url = new URL('https://api.open-meteo.com/v1/forecast');
+                url.search = new URLSearchParams({
+                    latitude: coords.latitude,
+                    longitude: coords.longitude,
+                    current: 'temperature_2m,weather_code,is_day',
+                    hourly: 'shortwave_radiation',
+                    timezone: 'auto',
+                    forecast_days: '1'
                 });
-
-                // Calcola l'irraggiamento medio diurno reale della giornata (basato sul picco)
-                const maxFactor = Math.max(...hourlyFactors);
-                currentIrradiancePercent = Math.max(10, Math.round(maxFactor * 100));
-
-                updateSimulation();
-
-            } catch (error) {
-                weatherCondition.innerText = t.gpsError;
-                weatherTemp.innerText = "--°C";
-                // Anche se il meteo fallisce, mantiene la curva e i calcoli attivi!
-                updateSimulation();
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Weather request failed');
+                const data = await response.json();
+                const current = data.current;
+                const radiation = data.hourly.shortwave_radiation;
+                hourlyFactors = forecastHours.map(hour => Math.min(1, ((radiation[hour] || 0) / 1000) * 0.85));
+                currentIrradiancePercent = Math.max(10, Math.round(Math.max(...hourlyFactors) * 100));
+                setWeather({
+                    code: current.weather_code,
+                    isDay: current.is_day,
+                    temperature: current.temperature_2m
+                });
+            } catch {
+                setWeather({ key: 'gpsError' });
             }
+            updateSimulation();
         },
-        (error) => {
-            weatherCondition.innerText = t.gpsDenied;
-            weatherTemp.innerText = "--°C";
+        () => {
+            setWeather({ key: 'gpsDenied' });
             updateSimulation();
         },
         { timeout: 10000 }
     );
 });
 
-// Calcolo principale (Curva oraria + Risparmio giornaliero/mensile + Produzione istantanea)
 function updateSimulation() {
-    const powerKw = parseFloat(inputPower.value) || 4.1;
-    const tariff = parseFloat(inputTariff.value) || 0.28;
-    const oraLocale = new Date().getHours();
-    const isNotte = (oraLocale < 6 || oraLocale >= 20);
-
-    // 1. Calcola la curva oraria reale (08:00 -> 18:00)
-    const newHourlyData = hourlyFactors.map(f => parseFloat((powerKw * f).toFixed(2)));
-    hourlyChart.data.datasets[0].data = newHourlyData;
-    hourlyChart.update();
-
-    // 2. Produzione PV Attuale: 0.00 kW di notte, oppure interpolata sull'ora reale di giorno
-    let produzioneAttualeKw = 0;
-    if (!isNotte) {
-        // Stima istantanea basata sull'irraggiamento rilevato e l'ora del giorno
-        const hourMultiplier = Math.sin(((oraLocale - 6) / 14) * Math.PI);
-        produzioneAttualeKw = powerKw * (currentIrradiancePercent / 100) * Math.max(0.15, hourMultiplier);
+    const powerKw = Number.parseFloat(inputPower.value) || 4.1;
+    const tariff = Number.parseFloat(inputTariff.value) || 0.28;
+    const hour = new Date().getHours();
+    const isNight = hour < 6 || hour >= 20;
+    const hourlyData = hourlyFactors.map(factor => Number((powerKw * factor).toFixed(2)));
+    if (hourlyChart) {
+        hourlyChart.data.datasets[0].data = hourlyData;
+        hourlyChart.update();
     }
 
-    valProduction.innerText = produzioneAttualeKw.toFixed(2) + ' kW';
+    const hourMultiplier = Math.sin(((hour - 6) / 14) * Math.PI);
+    const production = isNight ? 0
+        : powerKw * (currentIrradiancePercent / 100) * Math.max(0.15, hourMultiplier);
+    currentProductionKw = Number(production.toFixed(2));
+    valProduction.textContent = formatUnit(currentProductionKw, 2, 'kW');
+    descWeather.textContent = text(isNight ? 'nightPeak' : 'irradiance', {
+        percent: formatPercent(currentIrradiancePercent)
+    });
 
-    if (currentLang === 'it') {
-        descWeather.innerText = isNotte 
-            ? `Notte • Picco stimato ${currentIrradiancePercent}%` 
-            : `Irraggiamento reale ${currentIrradiancePercent}%`;
-    } else {
-        descWeather.innerText = isNotte 
-            ? `Night • Est. peak ${currentIrradiancePercent}%` 
-            : `Real irradiance ${currentIrradiancePercent}%`;
-    }
-
-    // 3. Resa giornaliera in kWh (integrale della curva oraria su blocchi da 2 ore) -> NON va mai a zero!
-    const kwhToday = newHourlyData.reduce((acc, kw) => acc + (kw * 2), 0);
-    const savingsEuro = kwhToday * tariff;
-
-    valSavings.innerText = savingsEuro.toFixed(2) + ' €';
-    descKwhToday.innerText = `${currentLang === 'it' ? 'Resa oggi' : 'Yield today'}: ~${kwhToday.toFixed(1)} kWh`;
-
-    // 4. Risparmio stimato mensile
-    const monthlySavingsVal = savingsEuro * 30;
-    valMonthlySavings.innerText = monthlySavingsVal.toFixed(2) + ' €';
+    const energyKwh = hourlyData.reduce((sum, power) => sum + power * 2, 0);
+    const savings = energyKwh * tariff;
+    valSavings.textContent = formatMoney(savings);
+    descKwhToday.textContent = text('dailyYield', { energy: formatUnit(energyKwh, 1, 'kWh') });
+    valMonthlySavings.textContent = formatMoney(savings * 30);
 }
 
-// Verifica avvio elettrodomestici
-btnOptimize.addEventListener('click', function() {
-    const appliancePower = parseFloat(applianceSelect.value);
-    const produzioneAttualeKw = parseFloat(valProduction.innerText) || 0;
+const resultStyles = {
+    loadEnough: ['rgba(34, 197, 94, 0.12)', '#22c55e'],
+    loadPartial: ['rgba(245, 158, 11, 0.12)', '#f59e0b'],
+    loadNone: ['rgba(248, 113, 113, 0.12)', '#f87171']
+};
 
+function renderApplianceResult() {
+    if (!applianceResult) return;
+
+    const { production, appliance, key } = applianceResult;
+    const [background, borderColor] = resultStyles[key];
+    optimizeResult.style.background = background;
+    optimizeResult.style.borderColor = borderColor;
     optimizeResult.classList.remove('hidden');
+    optimizeText.textContent = label(key, {
+        production: formatUnit(production, 2, 'kW'),
+        appliance: formatUnit(appliance, 1, 'kW'),
+        deficit: formatUnit(appliance - production, 2, 'kW')
+    });
+}
 
-    if (produzioneAttualeKw >= appliancePower) {
-        optimizeResult.style.background = 'rgba(34, 197, 94, 0.12)';
-        optimizeResult.style.borderColor = '#22c55e';
-        optimizeText.innerHTML = currentLang === 'it' ? 
-            `✅ <strong>Via libera!</strong> La produzione attuale (${produzioneAttualeKw.toFixed(2)} kW) copre interamente l'elettrodomestico (${appliancePower} kW) <strong>a costo zero</strong>.` :
-            `✅ <strong>Go ahead!</strong> Current production (${produzioneAttualeKw.toFixed(2)} kW) fully covers the appliance (${appliancePower} kW) <strong>at zero cost</strong>.`;
-    } else if (produzioneAttualeKw > 0) {
-        const deficit = (appliancePower - produzioneAttualeKw).toFixed(2);
-        optimizeResult.style.background = 'rgba(245, 158, 11, 0.12)';
-        optimizeResult.style.borderColor = '#f59e0b';
-        optimizeText.innerHTML = currentLang === 'it' ?
-            `⚠️ <strong>Copertura parziale:</strong> Produci ${produzioneAttualeKw.toFixed(2)} kW. Mancano ${deficit} kW dalla rete.` :
-            `⚠️ <strong>Partial coverage:</strong> Producing ${produzioneAttualeKw.toFixed(2)} kW. Missing ${deficit} kW from the grid.`;
-    } else {
-        optimizeResult.style.background = 'rgba(248, 113, 113, 0.12)';
-        optimizeResult.style.borderColor = '#f87171';
-        optimizeText.innerHTML = currentLang === 'it' ?
-            `❌ <strong>Sconsigliato ora:</strong> Produzione solare a 0.00 kW (è notte). Meglio programmare l'avvio nelle ore centrali del grafico.` :
-            `❌ <strong>Not recommended now:</strong> Solar production is 0.00 kW (nighttime). Schedule it during peak chart hours.`;
-    }
+document.getElementById('btnOptimize').addEventListener('click', () => {
+    const appliance = Number(applianceSelect.value);
+    const production = currentProductionKw;
+    const key = production >= appliance ? 'loadEnough'
+        : production > 0 ? 'loadPartial' : 'loadNone';
+    applianceResult = { key, appliance, production };
+    renderApplianceResult();
 });
 
 inputPower.addEventListener('input', updateSimulation);
 inputTariff.addEventListener('input', updateSimulation);
+languageSelect.replaceChildren(...Object.entries(localeNames).map(([locale, name]) => {
+    const option = new Option(name, locale);
+    option.lang = locale;
+    option.dir = rtlLocales.has(locale) ? 'rtl' : 'ltr';
+    return option;
+}));
+languageSelect.addEventListener('change', () => setLanguage(languageSelect.value, true));
+setLanguage(readInitialLanguage());
 
-// Avvio iniziale
-updateSimulation();
